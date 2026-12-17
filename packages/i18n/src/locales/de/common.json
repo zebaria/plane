@@ -367,7 +367,7 @@
   "re_generate": "Neu generieren",
   "re_generate_key": "Schlüssel neu generieren",
   "export": "Exportieren",
-  "member": "{count, plural, one{# Mitglied} few{# Mitglieder} other{# Mitglieder}}",
+  "member": "{count, plural, one{# Mitglied} other{# Mitglieder}}",
   "new_password_must_be_different_from_old_password": "Das neue Passwort muss von dem alten Passwort abweichen",
   "edited": "Bearbeitet",
   "entity_detail_toolbar": "Aktionen",
@@ -791,7 +791,7 @@
     }
   },
   "view": {
-    "label": "{count, plural, one {Ansicht} few {Ansichten} other {Ansichten}}",
+    "label": "{count, plural, one {Ansicht} other {Ansichten}}",
     "create": {
       "label": "Ansicht erstellen"
     },
@@ -892,6 +892,19 @@
       "update_view": "Ansicht aktualisieren",
       "save_as": "Speichern unter",
       "hide_filters": "Filter ausblenden"
+    },
+    "filter_item": {
+      "remove": "Filter entfernen",
+      "invalid": "Ungültiger Filter",
+      "invalid_tooltip": "Diese Filterbedingung ist nicht mehr gültig. Die Eigenschaft wurde möglicherweise gelöscht oder Ihr Zugriff darauf hat sich geändert."
+    },
+    "operators": {
+      "is": "ist",
+      "is_any_of": "ist eines von",
+      "between": "zwischen"
+    },
+    "properties": {
+      "subscriber": "Abonnent"
     }
   }
 }

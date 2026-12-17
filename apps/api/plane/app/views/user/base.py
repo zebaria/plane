@@ -9,6 +9,7 @@ import logging
 import secrets
 
 # Django imports
+from django.db import transaction
 from django.db.models import Case, Count, IntegerField, Q, When
 from django.contrib.auth import logout
 from django.utils import timezone
@@ -33,6 +34,7 @@ from plane.app.serializers import (
     UserSerializer,
 )
 from plane.app.views.base import BaseAPIView, BaseViewSet
+from plane.app.views.workspace.user import _visible_issues_q
 from plane.db.models import (
     Account,
     IssueActivity,
@@ -256,14 +258,16 @@ class UserEndpoint(BaseViewSet):
         old_email = user.email
         # Update the email - this updates the existing user record without creating a new user
         user.email = new_email
-        # Reset email verification status when email is changed
-        user.is_email_verified = False
-        user.save()
+        # The new address was confirmed with the code mailed to it
+        user.is_email_verified = True
+        # The new email and ending every session commit together, so the email never changes while
+        # a session opened elsewhere keeps using the account
+        with transaction.atomic():
+            user.save()
+            Session.objects.filter(user_id=str(user.id)).delete()
 
-        # delete the cache
+        # delete the cache once the change has committed
         cache.delete(cache_key)
-
-        # Logout the user
         logout(request)
 
         # Send confirmation email to the new email address
@@ -406,9 +410,10 @@ class UpdateUserTourCompletedEndpoint(BaseAPIView):
 
 class UserActivityEndpoint(BaseAPIView, BasePaginator):
     def get(self, request):
-        queryset = IssueActivity.objects.filter(actor=request.user).select_related(
-            "actor", "workspace", "issue", "project"
-        )
+        # The serializer embeds the live issue, so only issues the user can still see
+        queryset = IssueActivity.objects.filter(
+            _visible_issues_q(request.user, prefix="issue__"), actor=request.user
+        ).select_related("actor", "workspace", "issue", "project")
 
         return self.paginate(
             order_by=sanitize_order_by(
