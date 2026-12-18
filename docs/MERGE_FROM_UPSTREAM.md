@@ -225,19 +225,59 @@ pnpm --filter silo test
 
 # API: rebuild the venv from uv.lock, then Django checks
 (cd apps/api && uvx uv@<required-version> sync --locked --python 3.12)
-(cd apps/api && set -a && . ./.env && set +a && \
-  .venv/bin/python manage.py check && \
-  .venv/bin/python manage.py makemigrations --check --dry-run)
+(cd apps/api && \
+  uvx uv@<required-version> run --env-file .env python manage.py check && \
+  uvx uv@<required-version> run --env-file .env \
+    python manage.py makemigrations --check --dry-run)
 
 # API lint, the same way CI's "Lint API" runs it (no --fix)
 (cd apps/api && uvx uv@<required-version> run --no-sync ruff check .)
-
-# Upstream's asset/attachment tests (our attachment toggle hooks in
-# there). --create-db: --reuse-db keeps a stale schema across syncs.
-(cd apps/api && set -a && . ./.env && set +a && \
-  .venv/bin/python -m pytest plane/tests/contract -k "asset or attachment" \
-  -q -p no:cacheprovider --create-db)
 ```
+
+`makemigrations --check` also checks `migrations_lockfile.txt`. If it
+reports one of our apps missing, run `manage.py makemigrations` (no
+flags) to rewrite the lockfile, and commit it with the merge.
+
+#### Run the full API suite — nothing else will
+
+No CI workflow, ours or upstream's, runs the API tests
+(`pull-request-build-lint-api.yml` only lints). Upstream regularly
+merges changes that break its own tests, so a sync is the only time
+they get run. Run all of them, not just the asset subset:
+
+```bash
+(cd apps/api && DJANGO_SETTINGS_MODULE=plane.settings.test \
+  EMAIL_HOST=smtp.test.invalid \
+  uvx uv@<required-version> run --env-file .env \
+  pytest -q -p no:cacheprovider --create-db plane/tests)
+```
+
+- **`DJANGO_SETTINGS_MODULE=plane.settings.test` is required.** Our
+  `apps/api/.env` sets `plane.settings.local`, which overrides
+  `pytest.ini`. Local settings stop the `plane` logger from
+  propagating, so the `test_storage_credentials` log assertions fail.
+- **`EMAIL_HOST` needs any value.** Local dev has no SMTP, so every
+  magic-link sign-in test fails with `SMTP_NOT_CONFIGURED` (~20 tests
+  across `test_authentication`, `test_invite_link_next_path_app`,
+  `test_signup_disabled_invitee_app`, `test_unverified_account_claim_app`).
+- **Don't use `-n auto`.** Some tests have random ids in their
+  parametrize names, so xdist workers collect different sets and abort.
+  Serial takes ~4 minutes.
+
+**Triage each failure by running it on three trees** (a detached
+worktree per commit; reuse the main venv with
+`UV_PROJECT_ENVIRONMENT=<repo>/apps/api/.venv` and `uv run --no-sync`):
+
+1. our pre-merge `preview` — if it fails there too, it isn't the merge;
+2. pure upstream (`FETCH_HEAD`) — if it fails there, it's upstream's,
+   not our fork's;
+3. if it passes in (1) but fails in (2), `git bisect run` across the
+   upstream range finds the commit that broke it.
+
+Then decide: if upstream changed behaviour on purpose (usually a
+security fix) and didn't update an older test, fix the test. If
+upstream broke a flow its own test describes, patch the code in our
+fork and list it under "Our fixes to upstream code" below.
 
 Then, after the merge is on dev (step 7), check the things that only
 show up in a browser:
@@ -318,8 +358,13 @@ connections.tsx`, `services/integrations/silo.service.ts`, the
   upstream's `tsconfig.json` paths) and `apps/web/tests/`.
 - **Static serving:** `apps/{web,admin}/caddy/Caddyfile` rate limit.
 - **Upload type fallback:** `packages/services/src/file/helper.ts`
-  sends the browser's MIME type when magic-byte detection finds
-  nothing (text files).
+  uses upstream's `detectTextMimeType`, then falls back to the
+  browser's MIME type when that finds nothing, so the god-mode toggle
+  still covers unlisted formats.
+- **Migrations lockfile:** `apps/api/migrations_lockfile.txt` (upstream,
+  written by their `makemigrations` override) must also list our apps
+  (`connections`, `ce_integrations`). Regenerate it with
+  `manage.py makemigrations`; never edit it by hand.
 - **Build/dev:** `.husky/pre-commit` (version bump + pyproject sync),
   `zstart` (`uv sync`), `.github/workflows/zebaria-*.yml`.
 
@@ -328,6 +373,61 @@ manifests, version fields, and — when upstream redesigns the UI — the
 web files above. If you see a conflict deep in `plane/connections/` or
 `apps/silo/` originating from upstream, upstream added something
 overlapping — investigate rather than blindly resolving.
+
+## Our fixes to upstream code
+
+Patches we carry because upstream broke something. Check on each sync
+whether upstream has fixed it themselves; if so, take theirs and drop
+ours.
+
+- **Restricted guest can't reach their own unbound upload.**
+  `FileAsset.is_project_accessible_to`
+  (`apps/api/plane/db/models/asset.py`). Upstream `4283491d40`
+  (WEB-10374) denied a restricted guest (`guest_view_all_features` off)
+  every asset not bound to an issue or comment, except the project
+  cover, including the file they had just uploaded. That broke
+  upload-then-confirm (external-API PATCH) and the app's asset GET,
+  PATCH, DELETE and download routes for the uploader. Our fix lets the
+  uploader through when the asset is bound to nothing (no issue,
+  comment or page), mirroring upstream's own Space rule in
+  `488355438d`. Tests: `test_generic_asset_patch_scope.py` (upstream's,
+  were failing) and two in `test_guest_asset_download_scope_app.py`
+  (ours: own unbound upload allowed, someone else's denied).
+
+Upstream tests we updated because upstream changed the behaviour on
+purpose and left the old assertion (take upstream's version if they
+fix the test themselves):
+
+- `test_static_asset_disposition_app.py::test_spaces_asset_disposition_follows_allow_list`
+  — upstream `8f88599ee3` (WEB-10373) made public boards serve only
+  assets of visible issues; the test's image is now bound to a visible
+  issue.
+- `test_undecorated_action_authz_app.py::test_non_member_is_refused`
+  — upstream `8fb6fa0d8c` (SECU-318) returns 404, not 403, to
+  non-members so membership can't be probed.
+- `test_module_reorder.py::test_update_sort_order_changes_manual_list_order`
+  — compared UUID objects with strings; the order was already right.
+
+## Sync log
+
+One entry per sync: what came in, what conflicted, what broke.
+
+### 2026-12-17 — up to `488355438d` (186 commits)
+
+Mostly SECU-\* security fixes, Django 5.2.17 → 5.2.20 (CVE),
+OpenTelemetry 1.28 → 1.45, nh3 0.2 → 0.3, a new migrations lockfile,
+and text-attachment MIME detection.
+
+- **Conflicts:** both Caddyfiles (took upstream: same 3000/min, now
+  env-overridable), `settings/common.py` `CELERY_IMPORTS` (kept both),
+  versions (kept ours), `packages/services/src/file/helper.ts` (see
+  above), `uv.lock` and `pnpm-lock.yaml` (regenerated).
+- **New:** `migrations_lockfile.txt` lacked our apps; regenerated.
+- **Tests:** 4 asset tests failed after the merge, 2 of them newly
+  added by upstream. Bisect pinned them to upstream `4283491d40` (a
+  real regression, now patched in our fork) and `8f88599ee3` (a stale
+  test). The full suite also turned up the two stale tests above and
+  the settings, SMTP and xdist gotchas in step 6.
 
 ## What NOT to do
 
