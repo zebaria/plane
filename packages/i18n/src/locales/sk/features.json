@@ -1,0 +1,17 @@
+{
+  "features": {
+    "cycle_auto_transfer": {
+      "title": "Automaticky presúvať pracovné položky cyklu",
+      "description": "Keď cyklus skončí, jeho nedokončené pracovné položky sa automaticky presunú ďalej.",
+      "target": {
+        "label": "Presunúť nedokončené pracovné položky do",
+        "next_cycle": "Ďalšieho cyklu",
+        "default_state": "Predvoleného stavu projektu"
+      },
+      "save_error": {
+        "title": "Chyba!",
+        "message": "Nastavenie automatického presunu sa nepodarilo uložiť. Skúste to znova."
+      }
+    }
+  }
+}

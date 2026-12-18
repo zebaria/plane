@@ -1,0 +1,17 @@
+{
+  "features": {
+    "cycle_auto_transfer": {
+      "title": "Auto-transfer cycle work items",
+      "description": "When a cycle ends, move its incomplete work items on automatically.",
+      "target": {
+        "label": "Move incomplete work items to",
+        "next_cycle": "The next cycle",
+        "default_state": "The project's default state"
+      },
+      "save_error": {
+        "title": "Error!",
+        "message": "Couldn't save the auto-transfer setting. Please try again."
+      }
+    }
+  }
+}

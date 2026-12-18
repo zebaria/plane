@@ -1,0 +1,17 @@
+{
+  "features": {
+    "cycle_auto_transfer": {
+      "title": "Döngü iş öğelerini otomatik aktar",
+      "description": "Bir döngü sona erdiğinde tamamlanmamış iş öğeleri otomatik olarak taşınır.",
+      "target": {
+        "label": "Tamamlanmamış iş öğelerini şuraya taşı",
+        "next_cycle": "Sonraki döngü",
+        "default_state": "Projenin varsayılan durumu"
+      },
+      "save_error": {
+        "title": "Hata!",
+        "message": "Otomatik aktarım ayarı kaydedilemedi. Lütfen tekrar deneyin."
+      }
+    }
+  }
+}

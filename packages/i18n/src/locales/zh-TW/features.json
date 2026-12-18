@@ -1,0 +1,17 @@
+{
+  "features": {
+    "cycle_auto_transfer": {
+      "title": "自動轉移週期工作項目",
+      "description": "週期結束時，自動轉移其中未完成的工作項目。",
+      "target": {
+        "label": "將未完成的工作項目移至",
+        "next_cycle": "下一個週期",
+        "default_state": "專案的預設狀態"
+      },
+      "save_error": {
+        "title": "錯誤！",
+        "message": "無法儲存自動轉移設定，請再試一次。"
+      }
+    }
+  }
+}

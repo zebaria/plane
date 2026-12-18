@@ -1,0 +1,17 @@
+{
+  "features": {
+    "cycle_auto_transfer": {
+      "title": "Transférer automatiquement les éléments de travail du cycle",
+      "description": "À la fin d'un cycle, ses éléments de travail inachevés sont déplacés automatiquement.",
+      "target": {
+        "label": "Déplacer les éléments de travail inachevés vers",
+        "next_cycle": "Le cycle suivant",
+        "default_state": "L'état par défaut du projet"
+      },
+      "save_error": {
+        "title": "Erreur !",
+        "message": "Impossible d'enregistrer le paramètre de transfert automatique. Veuillez réessayer."
+      }
+    }
+  }
+}

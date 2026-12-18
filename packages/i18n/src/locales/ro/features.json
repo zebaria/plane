@@ -1,0 +1,17 @@
+{
+  "features": {
+    "cycle_auto_transfer": {
+      "title": "Transferă automat elementele de lucru ale ciclului",
+      "description": "Când un ciclu se încheie, elementele sale de lucru nefinalizate sunt mutate automat.",
+      "target": {
+        "label": "Mută elementele de lucru nefinalizate în",
+        "next_cycle": "Ciclul următor",
+        "default_state": "Starea implicită a proiectului"
+      },
+      "save_error": {
+        "title": "Eroare!",
+        "message": "Setarea de transfer automat nu a putut fi salvată. Încearcă din nou."
+      }
+    }
+  }
+}

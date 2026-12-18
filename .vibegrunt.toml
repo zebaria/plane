@@ -1,0 +1,39 @@
+[project]
+# Issue tracker backend: "jira" or "plane"
+tracker = "plane"
+# JIRA project key (also read from JIRA_PROJECT env var; env wins)
+jira_project = "WZ"
+
+
+[workflow]
+# "dev-to-main" - feature branches → dev → main (requires promote)
+# "direct-to-main" - feature branches → main directly (no dev branch)
+mode = "dev-to-main"
+
+[branches]
+dev = "preview"
+main = "master"
+
+[version]
+# "pyproject.toml" | "package.json" | "VERSION" | "none"
+file = "package.json"
+
+[changelog]
+enabled = false
+# "towncrier" | "none"
+tool = "none"
+
+[jira]
+# Base URL (also read from JIRA_BASE_URL env var; env wins)
+base_url = "https://wildzebra.atlassian.net"
+config_path = ".jira-config.yml"
+issue_type = "Task"
+
+[plane]
+# Plane prod (tokens in corpinfra's .env.plane are prod-workspace).
+host = "https://plane.wildzebra.com"
+workspace_slug = "wz"
+project_id = "6bc39035-a0a8-4cf4-a114-2ec92844ff03"
+project_identifier = "WZ"
+env_file = "~/proj/zebaria/corpinfra/.env.plane"
+issue_type = "Task"

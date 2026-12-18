@@ -1,0 +1,17 @@
+{
+  "features": {
+    "cycle_auto_transfer": {
+      "title": "Transferir automaticamente os itens de trabalho do ciclo",
+      "description": "Quando um ciclo termina, seus itens de trabalho incompletos são movidos automaticamente.",
+      "target": {
+        "label": "Mover itens de trabalho incompletos para",
+        "next_cycle": "O próximo ciclo",
+        "default_state": "O estado padrão do projeto"
+      },
+      "save_error": {
+        "title": "Erro!",
+        "message": "Não foi possível salvar a configuração de transferência automática. Tente novamente."
+      }
+    }
+  }
+}
