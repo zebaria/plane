@@ -1,0 +1,17 @@
+{
+  "features": {
+    "cycle_auto_transfer": {
+      "title": "Werkitems van de cyclus automatisch overzetten",
+      "description": "Wanneer een cyclus eindigt, worden de onvoltooide werkitems automatisch verplaatst.",
+      "target": {
+        "label": "Onvoltooide werkitems verplaatsen naar",
+        "next_cycle": "De volgende cyclus",
+        "default_state": "De standaardstatus van het project"
+      },
+      "save_error": {
+        "title": "Fout!",
+        "message": "De instelling voor automatisch overzetten kon niet worden opgeslagen. Probeer het opnieuw."
+      }
+    }
+  }
+}

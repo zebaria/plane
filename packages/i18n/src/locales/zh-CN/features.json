@@ -1,0 +1,17 @@
+{
+  "features": {
+    "cycle_auto_transfer": {
+      "title": "自动转移周期工作项",
+      "description": "周期结束时，自动转移其中未完成的工作项。",
+      "target": {
+        "label": "将未完成的工作项移至",
+        "next_cycle": "下一个周期",
+        "default_state": "项目的默认状态"
+      },
+      "save_error": {
+        "title": "错误！",
+        "message": "无法保存自动转移设置，请重试。"
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "features": {
+    "cycle_auto_transfer": {
+      "title": "Zyklus-Arbeitselemente automatisch übertragen",
+      "description": "Wenn ein Zyklus endet, werden seine unvollständigen Arbeitselemente automatisch weitergegeben.",
+      "target": {
+        "label": "Unvollständige Arbeitselemente verschieben nach",
+        "next_cycle": "Nächster Zyklus",
+        "default_state": "Standardstatus des Projekts"
+      },
+      "save_error": {
+        "title": "Fehler!",
+        "message": "Die Einstellung für die automatische Übertragung konnte nicht gespeichert werden. Bitte versuche es erneut."
+      }
+    }
+  }
+}

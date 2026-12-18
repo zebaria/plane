@@ -1,0 +1,17 @@
+{
+  "features": {
+    "cycle_auto_transfer": {
+      "title": "Tự động chuyển các mục công việc của chu kỳ",
+      "description": "Khi một chu kỳ kết thúc, các mục công việc chưa hoàn thành sẽ được tự động chuyển đi.",
+      "target": {
+        "label": "Chuyển các mục công việc chưa hoàn thành đến",
+        "next_cycle": "Chu kỳ tiếp theo",
+        "default_state": "Trạng thái mặc định của dự án"
+      },
+      "save_error": {
+        "title": "Lỗi!",
+        "message": "Không thể lưu cài đặt tự động chuyển. Vui lòng thử lại."
+      }
+    }
+  }
+}

@@ -10,4 +10,6 @@ connections: 0003_workspacecredential_source_token_expires_at
 
 db: 0125_reset_project_deploy_board_identity
 
+features: 0001_initial
+
 license: 0006_instance_is_current_version_deprecated
