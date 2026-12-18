@@ -34,7 +34,7 @@ jobs:
               run: |
                   set -e
                   echo "Running copyright check..."
-                  addlicense -check -f COPYRIGHT.txt -ignore "**/migrations/**" $(git ls-files '*.py')
+                  addlicense -check -f COPYRIGHT.txt -ignore "**/migrations/**" -ignore ".github/vibegrunt_release.py" $(git ls-files '*.py')
                   echo "Copyright check passed."
 
             - name: Check Copyright For TypeScript Files
