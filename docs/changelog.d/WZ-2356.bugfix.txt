@@ -1,1 +1,0 @@
-Fix cycle auto-transfer: skip old cycles, retry failures, never strand items
