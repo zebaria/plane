@@ -177,4 +177,8 @@ class FileAsset(BaseModel):
         if self.comment_id:
             return owner.get("comment__issue__created_by_id") == user.id
         # No issue bound: only the project cover is project-level, pages and the rest are not for restricted guests.
-        return self.entity_type == self.EntityTypeContext.PROJECT_COVER
+        if self.entity_type == self.EntityTypeContext.PROJECT_COVER:
+            return True
+        # An upload not yet bound to anything stays reachable by its uploader, so the
+        # upload-then-confirm flow works for a restricted guest.
+        return self.page_id is None and self.created_by_id == user.id

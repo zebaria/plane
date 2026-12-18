@@ -56,6 +56,21 @@ def _get_all(client, workspace, project, asset):
         return [client.get(_url(tpl, workspace, project, asset)).status_code for tpl in READ_URLS]
 
 
+def _unbound_upload(workspace, project, uploader):
+    """A project upload not yet bound to an issue, comment or page."""
+    asset = FileAsset(
+        attributes={"name": "upload.png", "type": "image/png", "size": 100},
+        asset=f"{workspace.id}/{uuid4().hex}-upload.png",
+        workspace=workspace,
+        project=project,
+        entity_type=FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
+        is_uploaded=True,
+    )
+    # Outside a request BaseModel.save() clears created_by unless it is passed here
+    asset.save(created_by_id=uploader.id)
+    return asset
+
+
 @pytest.fixture
 def foreign_description_asset(workspace, project, foreign_issue):
     return FileAsset.objects.create(
@@ -112,6 +127,14 @@ class TestGuestHiddenIssueAssets:
 
     def test_guest_allowed_own_issue_assets(self, guest_client, workspace, project, own_issue):
         assert _get_all(guest_client, workspace, project, _attachment(own_issue)) == [status.HTTP_302_FOUND] * 4
+
+    def test_guest_allowed_own_unbound_upload(self, guest_client, workspace, project, guest):
+        asset = _unbound_upload(workspace, project, guest)
+        assert _get_all(guest_client, workspace, project, asset) == [status.HTTP_302_FOUND] * 4
+
+    def test_guest_blocked_from_others_unbound_upload(self, guest_client, workspace, project, create_user):
+        asset = _unbound_upload(workspace, project, create_user)
+        assert _get_all(guest_client, workspace, project, asset) == [status.HTTP_403_FORBIDDEN] * 4
 
     def test_member_unaffected(self, session_client, workspace, project, foreign_issue, foreign_comment_asset):
         for asset in (_attachment(foreign_issue), foreign_comment_asset):
