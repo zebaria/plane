@@ -1,0 +1,17 @@
+{
+  "features": {
+    "cycle_auto_transfer": {
+      "title": "サイクルの作業項目を自動で移動",
+      "description": "サイクルが終了すると、未完了の作業項目が自動的に移動されます。",
+      "target": {
+        "label": "未完了の作業項目の移動先",
+        "next_cycle": "次のサイクル",
+        "default_state": "プロジェクトのデフォルトの状態"
+      },
+      "save_error": {
+        "title": "エラー",
+        "message": "自動移動の設定を保存できませんでした。もう一度お試しください。"
+      }
+    }
+  }
+}

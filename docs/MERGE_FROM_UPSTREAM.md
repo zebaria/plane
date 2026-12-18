@@ -336,6 +336,10 @@ Entirely ours (upstream never edits these):
 - `apps/api/plane/connections/` — our Django app. One-way FKs into
   upstream models (Workspace/Project/Issue/User); nothing upstream FKs
   into ours.
+- Our features (`apps/api/plane/features/`, `apps/web/components/features/`,
+  `features.json` locale files, and others). Their few hook lines in upstream
+  files are listed in [FEATURES.md](./FEATURES.md#hooks-in-upstream-files);
+  after a merge, check that each one survived.
 
 Our edits inside upstream-owned files (this is where conflicts and
 silent breakage come from):

@@ -1,0 +1,17 @@
+{
+  "features": {
+    "cycle_auto_transfer": {
+      "title": "Automatycznie przenoś elementy pracy cyklu",
+      "description": "Po zakończeniu cyklu jego nieukończone elementy pracy są automatycznie przenoszone dalej.",
+      "target": {
+        "label": "Przenieś nieukończone elementy pracy do",
+        "next_cycle": "Następny cykl",
+        "default_state": "Domyślny stan projektu"
+      },
+      "save_error": {
+        "title": "Błąd!",
+        "message": "Nie udało się zapisać ustawienia automatycznego przenoszenia. Spróbuj ponownie."
+      }
+    }
+  }
+}

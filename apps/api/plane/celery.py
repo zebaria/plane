@@ -15,6 +15,7 @@ from celery.schedules import crontab, schedule
 
 # Module imports
 from plane.settings.redis import redis_instance
+from plane.features.apps import FEATURES_BEAT_SCHEDULE
 
 # Set the default Django settings module for the 'celery' program.
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "plane.settings.production")
@@ -99,6 +100,10 @@ app.conf.beat_schedule = {
         "schedule": crontab(hour=3, minute=45),  # UTC 03:45
     },
 }
+
+
+# Our own scheduled tasks (plane.features), kept out of the dict above so upstream merges don't touch them
+app.conf.beat_schedule.update(FEATURES_BEAT_SCHEDULE)
 
 
 # Setup logging

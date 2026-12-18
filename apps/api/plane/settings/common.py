@@ -118,6 +118,7 @@ INSTALLED_APPS = [
     "plane.authentication",
     "plane.ce_integrations",
     "plane.connections",
+    "plane.features",
     # Third-party things
     "rest_framework",
     "corsheaders",

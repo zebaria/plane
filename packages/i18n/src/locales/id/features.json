@@ -1,0 +1,17 @@
+{
+  "features": {
+    "cycle_auto_transfer": {
+      "title": "Pindahkan item kerja siklus secara otomatis",
+      "description": "Saat siklus berakhir, item kerjanya yang belum selesai dipindahkan secara otomatis.",
+      "target": {
+        "label": "Pindahkan item kerja yang belum selesai ke",
+        "next_cycle": "Siklus berikutnya",
+        "default_state": "Status default proyek"
+      },
+      "save_error": {
+        "title": "Kesalahan!",
+        "message": "Pengaturan pemindahan otomatis tidak dapat disimpan. Silakan coba lagi."
+      }
+    }
+  }
+}

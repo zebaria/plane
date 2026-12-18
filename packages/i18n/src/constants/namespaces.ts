@@ -12,6 +12,8 @@ export const NAMESPACES = [
   "cycle",
   "editor",
   "empty-state",
+  // Our own features (plane.features); one file per locale, kept out of upstream's namespaces
+  "features",
   "home",
   "inbox",
   "integration",
