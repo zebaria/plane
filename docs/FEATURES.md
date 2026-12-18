@@ -75,6 +75,14 @@ destination cycle, number of items moved), and its one-to-one link to the
 cycle stops a second run, even when two workers overlap. Archived cycles and
 projects are skipped.
 
+Only cycles that end after auto-transfer was turned on are handled, so
+turning it on doesn't sweep every cycle that has ever ended. Turning it off
+and on again resets that point.
+
+A transfer is all or nothing. If it fails (the next cycle has ended in the
+meantime, or the project has no default or backlog state), nothing moves, no
+record is written, and the next hourly run tries again.
+
 **Activity:** the activity log credits the cycle's owner, falling back to the
 project lead and then the project's creator.
 

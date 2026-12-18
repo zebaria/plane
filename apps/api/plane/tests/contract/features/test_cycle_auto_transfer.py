@@ -66,10 +66,15 @@ def _issue(project, cycle, state, name):
     return issue
 
 
-def _enable(project, target=CycleTransferTarget.NEXT_CYCLE):
-    return ProjectAutomationSettings.objects.create(
+def _enable(project, target=CycleTransferTarget.NEXT_CYCLE, enabled_days_ago=30):
+    """Turn auto-transfer on, backdated so the fixture cycles count as ending after it."""
+    row = ProjectAutomationSettings.objects.create(
         project=project, workspace=project.workspace, cycle_auto_transfer=True, cycle_auto_transfer_target=target
     )
+    ProjectAutomationSettings.objects.filter(pk=row.pk).update(
+        cycle_auto_transfer_enabled_at=timezone.now() - timedelta(days=enabled_days_ago)
+    )
+    return row
 
 
 def _cycle_of(issue):
@@ -109,11 +114,13 @@ class TestCycleAutoTransfer:
         ended.refresh_from_db()
         assert ended.progress_snapshot
 
-    def test_no_next_cycle_falls_back_to_default_state(self, project, states, sprint):
+    def test_no_next_cycle_falls_back_to_default_state(
+        self, project, states, sprint, django_capture_on_commit_callbacks
+    ):
         ended, items = sprint
         _enable(project)
 
-        with mock.patch(ACTIVITY) as activity:
+        with mock.patch(ACTIVITY) as activity, django_capture_on_commit_callbacks(execute=True):
             assert run_cycle_auto_transfer() == 1
 
         for group in ("todo", "doing"):
@@ -173,6 +180,57 @@ class TestCycleAutoTransfer:
         assert run_cycle_auto_transfer() == 0
         assert _cycle_of(running_item) == running.id
         assert _cycle_of(archived_item) == archived.id
+
+    def test_skips_cycles_that_ended_before_it_was_turned_on(self, project, create_user, sprint):
+        ended, items = sprint
+        _cycle(project, create_user, "Sprint 2", 0, 13)
+        # The sprint ended a day ago; auto-transfer was turned on an hour ago
+        ProjectAutomationSettings.objects.create(project=project, workspace=project.workspace, cycle_auto_transfer=True)
+
+        assert run_cycle_auto_transfer() == 0
+        assert _cycle_of(items["doing"]) == ended.id
+
+    def test_enabled_at_follows_the_toggle(self, project):
+        row = ProjectAutomationSettings.objects.create(project=project, workspace=project.workspace)
+        assert row.cycle_auto_transfer_enabled_at is None
+        row.cycle_auto_transfer = True
+        row.save()
+        first = row.cycle_auto_transfer_enabled_at
+        assert first is not None
+        row.cycle_auto_transfer_target = CycleTransferTarget.DEFAULT_STATE
+        row.save()
+        assert row.cycle_auto_transfer_enabled_at == first
+        row.cycle_auto_transfer = False
+        row.save()
+        assert row.cycle_auto_transfer_enabled_at is None
+
+    def test_failed_transfer_is_retried(self, project, create_user, sprint):
+        ended, items = sprint
+        _cycle(project, create_user, "Sprint 2", 0, 13)
+        _enable(project)
+
+        failing = {"success": False, "error": "boom"}
+        with mock.patch("plane.features.cycle_auto_transfer.transfer_cycle_issues", return_value=failing):
+            assert run_cycle_auto_transfer() == 0
+        assert not CycleAutoTransfer.objects.filter(cycle=ended).exists()
+        assert _cycle_of(items["doing"]) == ended.id
+
+        with mock.patch(UPSTREAM_ACTIVITY):
+            assert run_cycle_auto_transfer() == 1
+        assert CycleAutoTransfer.objects.filter(cycle=ended).exists()
+
+    def test_no_default_state_leaves_items_in_cycle(self, project, sprint):
+        ended, items = sprint
+        _enable(project, CycleTransferTarget.DEFAULT_STATE)
+
+        with (
+            mock.patch("plane.features.cycle_auto_transfer.default_state_for", return_value=None),
+            mock.patch(ACTIVITY) as activity,
+        ):
+            assert run_cycle_auto_transfer() == 0
+        assert _cycle_of(items["doing"]) == ended.id
+        assert not CycleAutoTransfer.objects.filter(cycle=ended).exists()
+        activity.delay.assert_not_called()
 
     def test_task_swallows_errors(self, project, sprint):
         _enable(project)
