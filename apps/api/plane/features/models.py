@@ -3,6 +3,7 @@
 # See the LICENSE file for details.
 
 from django.db import models
+from django.utils import timezone
 
 from plane.db.models import BaseModel
 
@@ -27,12 +28,19 @@ class ProjectAutomationSettings(BaseModel):
     cycle_auto_transfer_target = models.CharField(
         max_length=32, choices=CycleTransferTarget.choices, default=CycleTransferTarget.NEXT_CYCLE
     )
+    # When cycle auto-transfer was last turned on. Only cycles ending after this are
+    # transferred, so turning it on doesn't sweep every cycle that ever ended.
+    cycle_auto_transfer_enabled_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "features_project_automation_settings"
 
     def save(self, *args, **kwargs):
         self.workspace_id = self.project.workspace_id
+        if self.cycle_auto_transfer and self.cycle_auto_transfer_enabled_at is None:
+            self.cycle_auto_transfer_enabled_at = timezone.now()
+        elif not self.cycle_auto_transfer:
+            self.cycle_auto_transfer_enabled_at = None
         super().save(*args, **kwargs)
 
 
