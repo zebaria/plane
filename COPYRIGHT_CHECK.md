@@ -5,8 +5,8 @@ Every tracked Python, TypeScript and TSX file must start with the header in [`CO
 Run the same checks as CI from the repository root:
 
 ```bash
-# Python (migrations are skipped)
-addlicense -check -f COPYRIGHT.txt -ignore "**/migrations/**" $(git ls-files '*.py')
+# Python (migrations and vibegrunt's release script are skipped)
+addlicense -check -f COPYRIGHT.txt -ignore "**/migrations/**" -ignore ".github/vibegrunt_release.py" $(git ls-files '*.py')
 
 # TypeScript (config and declaration files are skipped)
 addlicense -check -f COPYRIGHT.txt -ignore "**/*.config.ts" -ignore "**/*.d.ts" $(git ls-files '*.ts' '*.tsx')
@@ -17,7 +17,7 @@ addlicense -check -f COPYRIGHT.txt -ignore "**/*.config.ts" -ignore "**/*.d.ts" 
 python files
 
 ```bash
-addlicense -v -f COPYRIGHT.txt -ignore "**/migrations/**" $(git ls-files '*.py')
+addlicense -v -f COPYRIGHT.txt -ignore "**/migrations/**" -ignore ".github/vibegrunt_release.py" $(git ls-files '*.py')
 ```
 
 ts and tsx files in a specific app or package
@@ -35,5 +35,5 @@ Note: run the ts command on one folder at a time (for example `'apps/web/*.ts' '
 
 - **`-check`**: runs in check-only mode and fails if any file is missing or has an incorrect header.
 - **`-f COPYRIGHT.txt`**: uses the contents of `COPYRIGHT.txt` as the header template.
-- **`-ignore <glob>`**: skips matching files.
+- **`-ignore <glob>`**: skips matching files. `.github/vibegrunt_release.py` is skipped because it is vibegrunt's code, not Plane's, and `vibegrunt-update` overwrites it.
 - **`$(git ls-files '*.py')`**: restricts the run to files tracked in git.

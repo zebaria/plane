@@ -1,0 +1,59 @@
+# Release what has landed on the ship base branch: bump the version, build
+# the changelog from the fragments PRs carry, commit "Release vX.Y.Z", tag it
+# and push. Installed by vibegrunt-init with the base branch filled in from
+# [workflow] mode; do not edit it here, vibegrunt-update overwrites it.
+#
+# ship no longer bumps the version in a pull request: every PR changing the
+# same version line, lock file and changelog made each merge break the PRs
+# still open. A PR now carries only its own changelog fragment, and this
+# releases after the merge (.github/vibegrunt_release.py does the work).
+#
+# Runs one at a time and never cancels a queued run, so two merges in quick
+# succession release in order, and a run that finds nothing pending (a push
+# with no fragments, or the release commit's own push) does nothing. The
+# release commit is pushed with the workflow's GITHUB_TOKEN, and GitHub starts
+# no workflows from such a push, so it does not loop.
+#
+# A deploy triggered by the same push should build the released commit: call
+# wait-for-release.yaml first and check out the ref it returns (see its header).
+name: Release
+
+on:
+  push:
+    branches: [ "preview" ]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      released: ${{ steps.release.outputs.released }}
+    steps:
+      # The branch head, not the triggering commit: an earlier queued run may
+      # have pushed a release commit since, and this must build on top of it.
+      - uses: actions/checkout@main
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@main
+        with:
+          python-version: "3.12"
+
+      - name: Install towncrier
+        run: pip install --quiet "towncrier>=24"
+
+      - name: Release pending changelog fragments
+        id: release
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          python3 .github/vibegrunt_release.py

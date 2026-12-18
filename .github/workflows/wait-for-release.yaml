@@ -1,0 +1,178 @@
+# Wait until the Release workflow has released what this push carries, so a
+# deploy builds the released commit (with its version) rather than the merge
+# commit before it. Installed by vibegrunt-init next to release.yaml; do not
+# edit it here, vibegrunt-update overwrites it.
+#
+# A deploy triggered by the same push as Release calls this first, then checks
+# out the branch head instead of the triggering commit:
+#
+#   jobs:
+#     released:
+#       uses: ./.github/workflows/wait-for-release.yaml
+#     deploy:
+#       needs: released
+#       ...
+#       - uses: actions/checkout@main
+#         with:
+#           ref: ${{ needs.released.outputs.ref }}
+#
+# The ref is the release commit that contains this push (the earliest vX.Y.Z
+# tag containing it), not whatever the branch head is by then: a later merge
+# may already have landed and is not released yet. With nothing to release
+# (a push without fragments) it is the pushed commit itself.
+#
+# Not a workflow_run trigger: GitHub reads those only from the default branch,
+# and on a dev-to-main repo Release lives on dev. The wait fails the deploy if
+# Release failed, so an unreleased change is never deployed as if it were.
+name: Wait for release
+
+on:
+  workflow_call:
+    inputs:
+      timeout-minutes:
+        description: "How long to wait for the Release run"
+        required: false
+        type: number
+        default: 15
+    outputs:
+      ref:
+        description: "The commit to build: the release commit containing this push"
+        value: ${{ jobs.wait.outputs.ref }}
+
+jobs:
+  wait:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      ref: ${{ steps.head.outputs.ref }}
+    steps:
+      - uses: actions/checkout@main
+        with:
+          fetch-depth: 0
+
+      # Only a push has a Release run to wait for; a manual or scheduled
+      # deploy just builds the current head.
+      #
+      # A Release run whose push lost the race to a newer push succeeds without
+      # releasing anything: the run queued for the newer push releases this
+      # commit too. So this push's run succeeding is not enough. It is released
+      # once a release tag contains it, and it has nothing to release only when
+      # its run succeeded, no Release run on the branch is still going, and the
+      # branch head is accounted for: it has a Release run listed, or it is a
+      # commit Release pushed itself, which starts no run. GitHub lists a push's
+      # run a few seconds late, so until the head's run shows, a newer push that
+      # won the race may still release this commit.
+      #
+      # A commit's subject is anyone's to write, so it never proves Release
+      # pushed it. "Release vX.Y.Z" counts only when tag vX.Y.Z points at it
+      # (Release pushes the two atomically). An untagged "Changelog ..." commit
+      # ([version] file = "none") counts only once it has stayed the head with
+      # no run listed for six polls, about a minute: an ordinary push with that
+      # subject starts a Release run, which GitHub lists well within that.
+      - name: Wait for the release of this push
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          TIMEOUT_MINUTES: ${{ inputs.timeout-minutes }}
+        run: |
+          # awk: the input is a number and may be fractional; bash arithmetic is integer only.
+          deadline=$(( $(date +%s) + $(awk -v m="$TIMEOUT_MINUTES" 'BEGIN { printf "%d", m * 60 }') ))
+          release_subject='^Release v([0-9]+\.[0-9]+\.[0-9]+)$'
+          unlisted_head=""
+          unlisted_polls=0
+          while :; do
+            run=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=push&per_page=100" \
+              --jq '[.workflow_runs[] | select(.path == ".github/workflows/release.yaml")][0]
+                    | if . == null then "" else "\(.status) \(.conclusion // "none") \(.html_url)" end')
+            if [[ -n "$run" ]]; then
+              read -r status conclusion url <<< "$run"
+              if [[ "$status" == "completed" ]]; then
+                if [[ "$conclusion" != "success" ]]; then
+                  echo "::error::Release ended $conclusion ($url); not deploying an unreleased commit"
+                  exit 1
+                fi
+                git fetch --quiet --tags --force origin
+                if git tag --contains "$SHA" 'v[0-9]*' | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+                  echo "Released: $url"
+                  break
+                fi
+                runs=$(gh api "repos/$REPO/actions/workflows/release.yaml/runs?branch=$BRANCH&event=push&per_page=20" \
+                  --jq '.workflow_runs[] | "\(.status) \(.head_sha) \(.conclusion // "none") \(.html_url)"')
+                busy=$(awk '$1 != "completed"' <<< "$runs" | wc -l)
+                read -r head subject <<< "$(gh api "repos/$REPO/branches/$BRANCH" \
+                  --jq '"\(.commit.sha) \(.commit.commit.message | split("\n")[0])"')"
+                # The head's run, newest first: the one that would have released this push.
+                head_run=$(awk -v sha="$head" '$2 == sha {print; exit}' <<< "$runs")
+                head_listed=false
+                if [[ -n "$head_run" ]]; then
+                  read -r head_status _ head_conclusion head_url <<< "$head_run"
+                  if [[ "$head_status" == "completed" && "$head_conclusion" != "success" ]]; then
+                    echo "::error::Release for the branch head ended $head_conclusion ($head_url); not deploying an unreleased commit"
+                    exit 1
+                  fi
+                  head_listed=true
+                elif [[ "$subject" =~ $release_subject ]]; then
+                  # A release commit is the one its own tag points at.
+                  tagged=$(gh api "repos/$REPO/commits/v${BASH_REMATCH[1]}" --jq .sha 2>/dev/null || true)
+                  if [[ -n "$tagged" && "$tagged" == "$head" ]]; then
+                    head_listed=true
+                  fi
+                elif [[ "$subject" == "Changelog "* ]]; then
+                  if [[ "$head" == "$unlisted_head" ]]; then
+                    unlisted_polls=$(( unlisted_polls + 1 ))
+                  else
+                    unlisted_head=$head
+                    unlisted_polls=1
+                  fi
+                  if (( unlisted_polls >= 6 )); then
+                    head_listed=true
+                  fi
+                fi
+                if (( busy == 0 )) && [[ "$head_listed" == true ]]; then
+                  # Re-read: a run may have pushed its tag since the check above.
+                  git fetch --quiet --tags --force origin
+                  if git tag --contains "$SHA" 'v[0-9]*' | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+                    echo "Released: $url"
+                  else
+                    echo "Release finished with nothing to release: $url"
+                  fi
+                  break
+                fi
+                echo "Release finished without releasing $SHA; waiting for the Release run of the branch head..."
+              else
+                echo "Release is $status..."
+              fi
+            else
+              echo "No Release run for $SHA yet..."
+            fi
+            if (( $(date +%s) >= deadline )); then
+              echo "::error::$SHA was not released within ${TIMEOUT_MINUTES} minutes"
+              exit 1
+            fi
+            sleep 10
+          done
+
+      - name: Resolve the release commit to build
+        id: head
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          git fetch --quiet --tags --force origin
+          # The earliest release tag containing this push is the release that
+          # shipped it, even if later merges have landed (and released) since.
+          # Only exact vMAJOR.MINOR.PATCH tags are releases: not v2-dev or v1.2.3rc1.
+          tag=$(git tag --contains "$SHA" --sort=v:refname 'v[0-9]*' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+          if [[ -n "$tag" ]]; then
+            ref=$(git rev-parse "$tag^{commit}")
+            echo "Building $tag at $ref"
+          else
+            ref="$SHA"
+            echo "Nothing released for $SHA; building it as pushed"
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
